@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rules Builder</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2420;--mute:#667069;--line:#d9ddd6;--acc:#1f6f54;--soft:#e4f0ea;--warn:#a2462d}
+@media (prefers-color-scheme:dark){:root{--bg:#151917;--card:#1e2421;--ink:#e8ece9;--mute:#9aa59e;--line:#323a35;--acc:#5cc49c;--soft:#22342c;--warn:#e8917a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 auto 0 0}
+h2{font-size:14px;margin:0 0 10px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:860px){main{grid-template-columns:minmax(0,1fr)}.out{position:static!important}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+input[type=text],select,textarea{width:100%}
+textarea{resize:vertical}
+button{cursor:pointer}
+button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+.seg,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg button[aria-pressed=true]{background:var(--soft);border-color:var(--acc);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.role{display:grid;grid-template-columns:5.5em minmax(0,1fr) minmax(0,1.6fr);gap:8px;align-items:center;margin-top:8px}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:600}
+.rule{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.rule input{margin-top:5px;flex:none}
+.rule textarea{border-color:transparent;padding:2px 6px;field-sizing:content;min-height:30px}
+.rule textarea:hover{border-color:var(--line)}
+mark{background:#ffe27a;color:#1d2420;border-radius:3px}
+.x{border:0;background:none;color:var(--mute);padding:2px 8px}
+.out{position:sticky;top:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:7px;padding:12px;max-height:65vh;overflow:auto;font:13px/1.55 ui-monospace,Consolas,monospace}
+#msg{color:var(--warn);min-height:1.5em;padding:0 20px;font-size:13px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rules Builder</h1>
+  <select id="proj" aria-label="Pilih project" style="width:auto;max-width:220px"></select>
+  <button id="new">+ Project</button>
+  <button id="del">Hapus</button>
+  <button id="backup">Backup</button>
+  <button id="restore">Restore</button>
+  <input id="file" type="file" accept=".json" hidden>
+</header>
+<div id="msg" role="status"></div>
+<main>
+<div>
+  <section>
+    <h2>1. Ide</h2>
+    <label for="name">Nama project</label><input type="text" id="name">
+    <label>Jenis</label><div class="seg" id="types"></div>
+    <div id="engineBox"><label for="engine">Game engine (setelah prototype HTML)</label><input type="text" id="engine"></div>
+    <label for="idea">Ide (tulis bebas atau tempel dari Word)</label><div class="row" id="format" style="margin-bottom:6px">
+      <button type="button" data-f="head">Judul</button><button type="button" data-f="bold" title="Ctrl+B"><b>Tebal</b></button><button type="button" data-f="bullet">• Poin</button><button type="button" data-f="number">1. Nomor</button>
+    </div>
+    <textarea id="idea" rows="10"></textarea>
+  </section>
+  <section>
+    <h2>2. AI</h2>
+    <label>AI utama (dipakai untuk semua peran)</label><div class="seg" id="ais"></div>
+    <div id="roles"></div>
+    <p class="hint" id="mixHint">Peran memakai AI berbeda: kamu pindah tool sendiri. Cara pindahnya ada di PROMPTS.md.</p>
+    <details id="aiBox"><summary>Daftar AI (berlaku untuk semua project)</summary>
+      <p class="hint">Klik AI yang datanya mau diubah. Ini tidak mengganti AI project.</p>
+      <div class="seg" id="edit" style="margin-top:8px"></div>
+      <div class="two" id="aiForm"></div>
+      <details id="advanced"><summary>Lanjutan (jarang perlu diubah)</summary><div class="two" id="aiMore"></div></details>
+      <div class="row" style="margin-top:8px"><button id="addAi">+ Tambah AI</button><button id="delAi">Hapus AI ini</button></div>
+    </details>
+  </section>
+  <section>
+    <h2>3. Aturan</h2>
+    <div id="rules"></div>
+    <label for="extra">Aturan tambahan khusus project ini (satu baris satu aturan)</label><textarea id="extra" rows="3"></textarea>
+    <p class="hint">Centang berlaku untuk project ini. Mengubah teks, menambah, atau menghapus aturan berlaku untuk semua project.</p>
+  </section>
+</div>
+<div class="out">
+  <section>
+    <h2>4. Preview dan export</h2>
+    <div class="seg" id="tabs"></div>
+    <p class="hint" id="tabInfo" style="margin-bottom:8px"></p>
+    <pre id="preview"></pre>
+    <div class="row"><button class="main" id="zip">Export semua (.zip)</button><button id="one">Download file ini</button><button id="copy">Salin</button></div>
+    <p class="hint">Ekstrak ZIP ke folder project, buka AI agent di folder itu, lalu kirim kalimat pembuka yang ada di BRIEF.md.</p>
+  </section>
+</div>
+</main>
+<script id="core">
+const TYPES = { web: 'Web App', app: 'App (mobile)', game: 'Game' };
+const REPO_LIST = 'https://github.com/stars/medirty/lists/bimo-skills';
+const PACK = ['BRIEF.md', 'PROMPTS.md', 'FITUR.md', 'TESTING.md', 'REPOS.md', 'REVIEW.md'];
+const ROLES = { plan: 'Planning', code: 'Coding', check: 'Checking' };
+const OLD_SETUP = 'Saat /start, buat subagent di .claude/agents/ dengan field model (planner: opus, coder: sonnet) dan custom command di .claude/commands/ sesuai PROMPTS.md. Pakai langganan Pro, jadi hemat limit.';
+const CLAUDE_SETUP = 'Saat /start, buat subagent di .claude/agents/ dengan field model sesuai bagian Pembagian model dan custom command di .claude/commands/ sesuai PROMPTS.md. Pakai langganan Pro, jadi hemat limit.';
+const AI_KEYS = ['id', 'nama', 'file', 'tool', 'planner', 'coder', 'setup'];
+
+// urutan di sini = urutan tampil di aplikasi dan di file rules
+const GROUPS = {
+  'Cara AI berkomunikasi': 'Bertanya, menjelaskan, dan mengikuti dokumen.',
+  'Tahapan kerja': 'Urutan dari rencana sampai fase selesai.',
+  'Kode dan pengetesan': 'Kualitas kode dan cara mengecek bug.',
+  'GitHub': 'Menyimpan versi, branch, dan kembali ke versi lama.',
+  'Alat bantu dan hemat limit': 'Skills, MCP, repo, dan penggunaan token.',
+  'Tampilan': 'Desain layar dan kenyamanan pemakaian.',
+  'Web App': 'Aturan khusus project web app.',
+  'App': 'Aturan khusus project app mobile.',
+  'Game': 'Aturan khusus project game.'
+};
+const PACK_INFO = {
+  'BRIEF.md': 'Idemu dan tugas pertama AI.',
+  'PROMPTS.md': 'Perintah yang kamu ketik ke AI.',
+  'FITUR.md': 'Daftar fitur, sudah atau belum.',
+  'TESTING.md': 'Checklist tes dan tempat lapor bug.',
+  'REPOS.md': 'Daftar repo dan tools yang dipakai.',
+  'REVIEW.md': 'Temuan dari AI yang mengecek.'
+};
+const OLD_GROUPS = {
+  'Dokumen dan komunikasi': 'Cara AI berkomunikasi', 'Alur kerja': 'Tahapan kerja',
+  'Kode, Git, dan kualitas': 'Kode dan pengetesan', 'Skills, agent, dan repo': 'Alat bantu dan hemat limit'
+};
+// aturan bawaan yang pindah ke grup lain dari sekadar ganti nama
+const MOVED = { r3: 'Tahapan kerja', r8: 'Alat bantu dan hemat limit', r11: 'GitHub', r12: 'GitHub', r13: 'Alat bantu dan hemat limit' };
+function regroup(rules) {
+  for (const r of rules) if (Object.hasOwn(OLD_GROUPS, r.group)) r.group = MOVED[r.id] || OLD_GROUPS[r.group];
+  return rules;
+}
+const groupOrder = g => { const i = Object.keys(GROUPS).indexOf(g); return i < 0 ? 99 : i; };
+
+function defaultRules() {
+  const R = [];
+  const add = (group, types, list) => list.forEach(text => R.push({ id: 'r' + R.length, group, types, text }));
+  const all = ['web', 'app', 'game'], soft = ['web', 'app'];
+  add('Dokumen dan komunikasi', all, [
+    'Wajib mengikuti instruksi dan PRD/GDD. Dokumen harus sangat jelas supaya tidak banyak pertanyaan.',
+    'Kalau belum paham 100% dengan maunya user, tanyakan dulu. Jangan menebak.',
+    'Jelaskan dengan bahasa sederhana. User tidak paham instalasi, jadi bantu pasang semua kebutuhan langkah demi langkah.',
+    'Kalau PRD/GDD berubah atau ada fitur tambahan di tengah development: perbarui dokumen, FITUR.md, dan roadmap dulu, tunggu persetujuan user, baru coding.']);
+  add('Alur kerja', all, [
+    'Susun blueprint, folder structure, tech stack, arsitektur, pengolahan data, dan roadmap per fase sebelum coding.',
+    'Kerjakan bertahap sesuai roadmap. Jangan lanjut ke fase berikutnya kalau belum terbukti bebas bug dan fiturnya selesai.',
+    'Baca FITUR.md setiap kali mulai coding. Tandai fitur yang sudah selesai, cukup status tanpa penjelasan panjang.',
+    'Isi checklist di TESTING.md per task. Jangan lanjut ke task berikutnya sebelum semua dicentang [x] oleh user.',
+    'Selesai satu task, minta user menjalankan /clear (mulai sesi baru) supaya hemat token.']);
+  add('Kode, Git, dan kualitas', all, [
+    'Kode harus rapi dan efisien, hindari yang bikin refactoring.',
+    'Test dan debug semua fitur sebelum dilaporkan selesai.',
+    'Setiap fitur dikerjakan di branch sendiri. Merge ke main hanya setelah checklist lengkap, tidak ada bug, dan user approve.',
+    'Siapkan GitHub repo untuk project dan beri tahu cara revert ke versi tertentu kalau ada masalah.',
+    'Hemat token dan limit: baca hanya file yang perlu, jawab ringkas.']);
+  add('Skills, agent, dan repo', all, [
+    'Pasang skills, plugin, dan MCP yang dibutuhkan project ini. Jelaskan dulu gunanya sebelum memasang.',
+    'Buat agent sesuai peran (developer, tester, reviewer) dan skills khusus project. Pakai subagent kalau tool mendukung.',
+    'Cari GitHub repo yang membantu project, termasuk untuk optimasi kode dan hemat token.',
+    'Baca list repo di REPOS.md, jelaskan ringkas, beri rekomendasi, lalu tunggu user memilih sebelum install.']);
+  add('Tampilan', soft, [
+    'Buat mockup dulu dan tunggu persetujuan sebelum membuat sistemnya.',
+    'Mobile friendly dan responsive dari layar besar sampai kecil.',
+    'UI rapi: box sama rata, tidak ada teks yang terlalu panjang. Animasi simple yang tidak berat.',
+    'UX enak: tidak bertele-tele dan tidak berputar-putar.']);
+  add('Web App', ['web'], [
+    'Web app harus ringan dan cepat.',
+    'Pakai database terbaik untuk project ini yang mudah diintegrasikan dengan domain dan hosting Indonesia, murah, sebisa mungkin tanpa biaya tambahan.']);
+  add('App', ['app'], [
+    'App harus ringan dan cepat di HP kelas menengah ke bawah.',
+    'Saat menyusun PRD, usulkan tech stack mobile beserta alasan dan biayanya, lalu tunggu pilihan user.',
+    'Test di emulator dan di HP asli sebelum fase dinyatakan selesai.']);
+  add('Game', ['game'], [
+    'Buat prototype HTML dulu, deploy ke GitHub Pages. Development di engine baru dimulai setelah semua prototype di-approve.',
+    'Hasil akhir development adalah versi engine dari prototype HTML. Kode prototype harus siap dikonversi.',
+    'Aturan ini berlaku untuk prototyping dan development. UI/UX difinalkan di prototype.',
+    'Target 60 fps. Optimalkan kode dan asset.',
+    'Buat asset dan texture dengan sculta dan Blender MCP.',
+    'Buat dokumen core mechanic dan mekanik kecil, baca sebelum coding, perbarui setiap ada perubahan.',
+    'Bantu setup VSCode dan game engine saat masuk fase development.']);
+  return regroup(R);
+}
+
+function defaultState() {
+  return {
+    projects: [],
+    rules: defaultRules(),
+    ais: [
+      { id: 'claude', nama: 'Claude', file: 'CLAUDE.md', tool: 'Claude Code', planner: 'Opus 5.5', coder: 'Sonnet 5.5',
+        setup: CLAUDE_SETUP },
+      { id: 'qwen', nama: 'Qwen', file: 'QWEN.md', tool: 'Qwen Code', planner: 'Qwen 4 max / Qwen4-35B-A3B', coder: 'Qwen 3.8 flash',
+        setup: 'Saat /start, buat subagent di .qwen/agents/ dengan model masing-masing peran dan custom command di .qwen/commands/ sesuai PROMPTS.md.' },
+      { id: 'chatgpt', nama: 'ChatGPT', file: 'AGENTS.md', tool: 'Codex', planner: '', coder: '',
+        setup: 'Saat /start, buat subagent di .codex/agents/ dan skill di .agents/skills/ untuk perintah di PROMPTS.md. User boleh mengetik perintah tanpa garis miring.' },
+      { id: 'gemini', nama: 'Gemini', file: 'GEMINI.md', tool: 'Antigravity CLI', planner: '', coder: '',
+        setup: 'Saat /start, buat skill di .agents/skills/ untuk perintah di PROMPTS.md. User boleh mengetik perintah tanpa garis miring.' }
+    ]
+  };
+}
+
+function rulesFile(ai) {
+  const f = String(ai.file || '').trim();
+  const ok = /^[A-Za-z0-9._-]+\.md$/.test(f) && !PACK.some(p => p.toLowerCase() === f.toLowerCase());
+  return ok ? f : 'AGENTS.md';
+}
+
+// AI dan model untuk satu peran; kosong berarti ikut AI utama project
+function roleOf(project, state, role) {
+  const pick = project[role];
+  const own = pick && state.ais.find(a => a.id === pick.ai);
+  const ai = own || state.ais.find(a => a.id === project.ai) || state.ais[0];
+  const fallback = role === 'code' ? ai.coder : ai.planner;
+  return { ai, model: ((own && pick.model) || '').trim() || fallback.trim() };
+}
+
+function buildFiles(project, state) {
+  const type = TYPES[project.type] ? project.type : 'web';
+  const game = type === 'game', doc = game ? 'GDD' : 'PRD';
+  const name = project.name.trim() || 'Project tanpa nama';
+  const role = Object.fromEntries(Object.keys(ROLES).map(k => [k, roleOf(project, state, k)]));
+  const toolName = a => a.tool.trim() || a.nama;
+  const tool = k => toolName(role[k].ai);
+  const model = k => role[k].model || '(belum diisi: tanyakan ke user model mana yang dipakai)';
+  // AI yang memakai nama file rules sama digabung ke satu file
+  const byFile = new Map();
+  for (const k of Object.keys(ROLES)) {
+    const file = rulesFile(role[k].ai);
+    if (!byFile.has(file)) byFile.set(file, []);
+    byFile.get(file).push(k);
+  }
+  const mix = new Set(Object.values(role).map(r => r.ai.id)).size > 1;
+  const groups = new Map();
+  for (const r of state.rules) {
+    if (!r.types.includes(type) || project.off.includes(r.id) || !r.text.trim()) continue;
+    if (!groups.has(r.group)) groups.set(r.group, []);
+    groups.get(r.group).push(r.text.trim());
+  }
+  const extra = project.extra.split('\n').map(s => s.trim()).filter(Boolean);
+  if (extra.length) groups.set('Khusus project ini', extra);
+  const list = a => a.map(t => '- ' + t).join('\n');
+
+  const rulesText = (file, mine) => {
+    const ais = [...new Set(mine.map(k => role[k].ai))];
+    const out = [
+      `# Aturan kerja: ${name}`,
+      `Jenis: ${TYPES[type]}${game ? ` (prototype HTML, lalu ${project.engine.trim() || 'game engine'})` : ''}. Tool: ${[...new Set(ais.map(toolName))].join(', ')}.`,
+      `Baca BRIEF.md, ${doc}.md (kalau sudah ada), FITUR.md, dan TESTING.md sebelum bekerja. Perintah kerja ada di PROMPTS.md.`
+    ];
+    const lines = mine.map(k => `- ${{ plan: 'Planning, berpikir, pertanyaan sulit', code: 'Coding', check: 'Checking dan review' }[k]}: ${model(k)}${mix && ais.length > 1 ? ` (${tool(k)})` : ''}`);
+    out.push(`## Pembagian model (penting)\n${lines.join('\n')}\n- Ganti model otomatis sesuai task kalau tool mendukung. Kalau tidak bisa, berhenti dan beri tahu user kapan harus ganti.`);
+    if (mix) {
+      const others = Object.keys(ROLES).filter(k => !mine.includes(k)).map(k => `- ${ROLES[k]} dikerjakan di ${tool(k)}.`);
+      const limits = [];
+      if (!mine.includes('code')) limits.push(mine.includes('plan')
+        ? '- Kamu tidak menulis kode aplikasi.'
+        : '- Jangan mengubah kode. Periksa hasilnya terhadap ' + doc + '.md, aturan di bawah, dan TESTING.md, lalu tulis temuan di REVIEW.md.');
+      if (mine.includes('code')) limits.push('- Sebelum task baru, baca REVIEW.md dan perbaiki temuan yang belum dicentang.');
+      if (!mine.includes('check')) limits.push('- Jangan menilai /gate sendiri. Minta user membuka tool checking.');
+      out.push(`## Kerja gantian tool\n${[...others, ...limits].join('\n')}\n- Sebelum pindah tool: catat progres di PROGRESS.md dan commit.\n- Jalankan hanya perintah yang menurut PROMPTS.md milik tool ini. Siapkan setup di bawah saat pertama kali dibuka, hanya untuk peran tool ini.`);
+    }
+    out.push(...ais.map(a => a.setup.trim()).filter(Boolean));
+    const checkerOnly = mix && mine.every(k => k === 'check');
+    if (checkerOnly) out.push('Aturan di bawah adalah standar yang kamu periksa, bukan tugas yang kamu kerjakan.');
+    out.push(...[...groups].sort((a, b) => groupOrder(a[0]) - groupOrder(b[0])).map(([g, a]) => `## ${g}\n${list(a)}`));
+    return out.join('\n\n') + '\n';
+  };
+  const rules = Object.fromEntries([...byFile].map(([file, mine]) => [file, rulesText(file, mine)]));
+  const planFile = rulesFile(role.plan.ai);
+
+  const brief = `# Brief: ${name}
+
+## Kalimat pembuka (kirim ini ke agent)
+> Baca ${planFile}, BRIEF.md, dan PROMPTS.md, lalu jalankan /start.${mix ? `
+
+Kirim di ${tool('plan')}.` : ''}
+
+## Tugas pertama agent
+1. Baca ide di bawah.
+2. Tanyakan semua yang belum jelas, sedikit demi sedikit, sampai tidak ada yang ditebak.
+3. Susun ${doc}.md${game ? ' (Game Design Document): core loop, mekanik, kontrol, UI, art style, target platform' : ' (Product Requirements Document): pengguna, fitur, alur, data, tampilan'}, plus roadmap per fase dengan kriteria selesai.
+4. Tunggu user menyetujui ${doc}.md sebelum coding.
+
+## Ide (asli dari user)
+
+${project.idea.trim() || '(belum ditulis: tanyakan idenya ke user)'}
+`;
+
+  const commands = [
+    ['/start', `Baca semua dokumen, siapkan agent, skills, dan repo, susun ${doc}.md dan roadmap. Tanya dulu kalau belum jelas.`, 'plan'],
+    ['/next', 'Kerjakan task berikutnya di fase yang sedang berjalan.', 'code'],
+    ['/cont', 'Lanjutkan task terakhir dari hari sebelumnya (baca PROGRESS.md).', 'code'],
+    ['/close', 'Tutup hari: catat progres dan langkah berikutnya di PROGRESS.md, commit, push.', 'code'],
+    ['/phase', 'Selesaikan fase ini dan siapkan fase berikutnya. Hanya kalau semua task sudah dicentang.', 'plan'],
+    ['/gate', `Agent reviewer memeriksa apakah fase ini sudah sesuai kriteria di ${doc}.md.`, 'check']
+  ];
+  const table = [`| Perintah | Yang dikerjakan agent |${mix ? ' Jalankan di |' : ''}`, `|---|---|${mix ? '---|' : ''}`,
+    ...commands.map(([c, what, k]) => `| ${c} | ${what} |${mix ? ` ${tool(k)} |` : ''}`)].join('\n');
+  const opening = mix ? `\n## Pindah tool\nBuka tool lain di folder yang sama, lalu kirim kalimat pertamanya:\n${[...byFile].map(([file, mine]) => `- ${[...new Set(mine.map(tool))].join(', ')}: "Baca ${file} dan PROMPTS.md." (${mine.map(k => ROLES[k]).join(', ')})`).join('\n')}\n\nSetelah /gate, kembali ke ${tool('code')} dan kirim: "Perbaiki temuan di REVIEW.md."\n` : '';
+
+  const prompts = `# Perintah kerja
+
+Kalau user mengetik perintah ini (dengan atau tanpa garis miring), agent menjalankan isinya.
+
+${table}
+
+Setelah satu task selesai: /clear (sesi baru), lalu /next.
+
+## Kalimat siap pakai
+- Tambah fitur: "Aku menambah fitur di FITUR.md. Baca, jelaskan dampaknya ke ${doc}.md dan roadmap, lalu tunggu persetujuanku."
+- Tambah repo: "Aku menambah repo di REPOS.md. Cek kegunaan dan keamanannya, lalu tanyakan sebelum install."
+- Lapor bug: "Ada issue baru di TESTING.md. Perbaiki dan buktikan sudah beres."
+${opening}
+## Kembali ke versi lama (GitHub)
+1. Lihat daftar versi: \`git log --oneline\`
+2. Coba lihat versi lama tanpa mengubah apa pun: \`git switch --detach <kode>\`, kembali dengan \`git switch main\`
+3. Batalkan satu perubahan dengan aman: \`git revert <kode>\`, lalu \`git push\`
+4. Ragu? Kirim: "Kembalikan project ke versi <kode> tanpa menghapus riwayat. Jelaskan dulu apa yang akan berubah."
+`;
+
+  const fitur = `# Daftar fitur: ${name}
+
+Tandai [x] kalau sudah dikerjakan. Fitur baru tulis di bagian "Tambahan".
+
+## Fitur utama
+(diisi agent setelah ${doc}.md disetujui)
+
+## Tambahan
+- [ ] 
+`;
+
+  const testing = `# Testing: ${name}
+
+## Checklist per task
+Agent menambah baris tiap task selesai. User yang mencentang [x].
+
+- [ ] Fase 1, task 1: (nama task)
+
+## Feedback / issues dari user
+- [ ] 
+`;
+
+  const extras = game ? ['ponytail', 'superpowers', 'graphify', 'playwright', 'sculta'].concat(Object.values(role).some(r => r.ai.id === 'claude') ? ['Claude-Code-Game-Studios'] : []) : [];
+  const repos = `# Repo dan tools
+
+Tambah, ganti, atau hapus baris di sini.
+
+## Sumber default
+- ${REPO_LIST}
+${extras.length ? `\n## Selalu dipakai untuk game (cek dulu apakah mendukung ${tool('code')})\n${list(extras)}\n` : ''}
+## Dipilih untuk project ini
+- [ ] 
+`;
+
+  const review = `# Review: ${name}
+
+Diisi oleh ${tool('check')} (checking). ${tool('code')} memperbaiki lalu mencentang.
+
+## Temuan
+- [ ] 
+`;
+
+  return { ...rules, 'BRIEF.md': brief, 'PROMPTS.md': prompts, 'FITUR.md': fitur, 'TESTING.md': testing, 'REPOS.md': repos, ...(mix ? { 'REVIEW.md': review } : {}) };
+}
+
+function slug(name) {
+  return String(name).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+}
+
+// ZIP tanpa kompresi, nama file UTF-8
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const crc = d => { let c = -1; for (const b of d) { c ^= b; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (c ^ -1) >>> 0; };
+  const head = fields => { const out = []; for (const [v, n] of fields) for (let i = 0; i < n; i++) out.push((v >>> (8 * i)) & 255); return Uint8Array.from(out); };
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const n = enc.encode(name), d = enc.encode(text);
+    const common = [[20, 2], [0x0800, 2], [0, 2], [0, 2], [0x21, 2], [crc(d), 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    parts.push(head([[0x04034b50, 4], ...common]), n, d);
+    central.push(head([[0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]]), n);
+    offset += 30 + n.length + d.length;
+  }
+  const size = central.reduce((s, c) => s + c.length, 0), count = central.length / 2;
+  const all = [...parts, ...central, head([[0x06054b50, 4], [0, 2], [0, 2], [count, 2], [count, 2], [size, 4], [offset, 4], [0, 2]])];
+  const out = new Uint8Array(all.reduce((s, a) => s + a.length, 0));
+  let at = 0;
+  for (const a of all) { out.set(a, at); at += a.length; }
+  return out;
+}
+
+// Tombol format kotak Ide: mengembalikan bagian yang diganti dan teks barunya
+function formatText(value, start, end, kind) {
+  if (kind === 'bold') {
+    let s = value.slice(start, end);
+    const core = s.trim() || 'teks';
+    const lead = s.match(/^\s*/)[0], tail = s.trim() ? s.match(/\s*$/)[0] : '';
+    if (value.slice(start - 2, start) === '**' && value.slice(end, end + 2) === '**') return { from: start - 2, to: end + 2, text: s };
+    if (/^\*\*[\s\S]+\*\*$/.test(core)) return { from: start, to: end, text: lead + core.slice(2, -2) + tail };
+    // Markdown tidak menebalkan lintas baris, jadi tiap baris dibungkus sendiri
+    return { from: start, to: end, text: lead + core.split('\n').map(l => l.trim() ? `**${l.trim()}**` : l).join('\n') + tail };
+  }
+  const from = start ? value.lastIndexOf('\n', start - 1) + 1 : 0;
+  const last = end > start && value[end - 1] === '\n' ? end - 1 : end;
+  let to = value.indexOf('\n', last);
+  if (to < 0) to = value.length;
+  const lines = value.slice(from, to).split('\n');
+  const has = { head: /^\s*#{1,6} /, bullet: /^\s*[-*] /, number: /^\s*\d+\. / }[kind];
+  const used = lines.filter(l => l.trim());
+  const off = used.length > 0 && used.every(l => has.test(l));
+  let n = 0;
+  const text = lines.map(l => {
+    if (!l.trim() && lines.length > 1) return l;
+    if (off) return l.replace(has, '');
+    const bare = l.replace(/^\s*(#{1,6} |[-*] |\d+\. )/, '');
+    return (kind === 'head' ? '### ' : kind === 'bullet' ? '- ' : `${++n}. `) + bare;
+  }).join('\n');
+  return { from, to, text };
+}
+
+function parseBackup(text) {
+  const s = JSON.parse(text);
+  const str = (o, keys) => o && keys.every(k => typeof o[k] === 'string');
+  const ok = s && Array.isArray(s.projects) && Array.isArray(s.rules) && Array.isArray(s.ais) && s.ais.length &&
+    s.ais.every(a => str(a, AI_KEYS)) &&
+    s.rules.every(r => str(r, ['id', 'group', 'text']) && Array.isArray(r.types)) &&
+    s.projects.every(p => str(p, ['id', 'name', 'type', 'ai', 'idea', 'extra', 'engine']) && Array.isArray(p.off) &&
+      Object.keys(ROLES).every(k => p[k] === undefined || str(p[k], ['ai', 'model'])));
+  if (!ok) throw new Error('Bukan file backup Rules Builder');
+  for (const a of s.ais) if (a.setup === OLD_SETUP) a.setup = CLAUDE_SETUP;
+  regroup(s.rules);
+  return { projects: s.projects, rules: s.rules, ais: s.ais };
+}
+</script>
+<script>
+const KEY = 'rules-builder';
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const say = t => { $('msg').textContent = t; };
+let state, current, editing, tab = 0, blocked = false;
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+const newProject = () => ({ id: uid(), name: '', type: 'web', ai: state.ais[0].id, idea: '', off: [], extra: '', engine: 'Unreal Engine 5' });
+const project = () => state.projects.find(p => p.id === current);
+const ai = () => state.ais.find(a => a.id === editing) || roleOf(project(), state, 'plan').ai;
+
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { say('Browser ini tidak bisa menyimpan data. Pakai tombol Backup sebelum ditutup.'); }
+  try { state = raw ? parseBackup(raw) : defaultState(); }
+  catch {
+    state = defaultState();
+    try { localStorage.setItem(KEY + '-rusak', raw); } catch { blocked = true; }
+    say('Data tersimpan rusak, aplikasi mulai dari awal. Salinannya disimpan.');
+  }
+  if (!state.projects.length) state.projects.push(newProject());
+  current = state.projects[0].id;
+}
+function save() {
+  if (blocked) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { say('Gagal menyimpan. Pakai tombol Backup.'); }
+}
+
+function seg(box, items, active, pick) {
+  $(box).replaceChildren(...items.map(([id, label]) => {
+    const b = el('button', { type: 'button', textContent: label, onclick: () => pick(id) });
+    b.setAttribute('aria-pressed', id === active);
+    return b;
+  }));
+}
+function changed(mark) { save(); preview(mark); }
+
+// mark: { text, after } = teks yang sedang diketik, untuk ditandai di preview
+function preview(mark) {
+  const files = buildFiles(project(), state), names = Object.keys(files);
+  const find = i => {
+    const body = files[names[i]], from = mark.after ? body.indexOf(mark.after) : 0;
+    return from < 0 ? -1 : body.indexOf(mark.text, from);
+  };
+  let at = -1;
+  if (mark && mark.text) {
+    const i = [tab, ...names.keys()].find(i => i < names.length && find(i) >= 0);
+    if (i !== undefined) { tab = i; at = find(i); }
+  }
+  if (tab >= names.length) tab = 0;
+  seg('tabs', names.map((n, i) => [i, n]), tab, i => { tab = i; preview(); });
+  $('tabInfo').textContent = PACK_INFO[names[tab]] || 'Aturan kerja yang dibaca otomatis oleh AI.';
+  const box = $('preview'), body = files[names[tab]];
+  if (at < 0) { box.textContent = body; return; }
+  const hit = el('mark', { textContent: mark.text });
+  box.replaceChildren(body.slice(0, at), hit, body.slice(at + mark.text.length));
+  box.scrollTop += hit.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+}
+function projectList() {
+  $('proj').replaceChildren(...state.projects.map(p => el('option', { value: p.id, textContent: p.name.trim() || 'Project tanpa nama', selected: p.id === current })));
+}
+
+function renderRules() {
+  const p = project(), open = new Set([...$('rules').querySelectorAll('details[open]')].map(d => d.dataset.g));
+  const groups = [...new Set(state.rules.filter(r => r.types.includes(p.type)).map(r => r.group))].sort((a, b) => groupOrder(a) - groupOrder(b));
+  $('rules').replaceChildren(...groups.map(g => {
+    const items = state.rules.filter(r => r.group === g && r.types.includes(p.type));
+    const summary = el('summary');
+    const count = () => { summary.textContent = `${g} (${items.filter(r => !p.off.includes(r.id)).length}/${items.length})`; };
+    count();
+    const rows = items.map(r => el('div', { className: 'rule' },
+      el('input', { type: 'checkbox', checked: !p.off.includes(r.id), ariaLabel: 'Pakai aturan ini', onchange: e => {
+        p.off = e.target.checked ? p.off.filter(x => x !== r.id) : [...p.off, r.id]; count(); changed(); } }),
+      el('textarea', { value: r.text, rows: 2, ariaLabel: 'Teks aturan', onfocus: () => preview(ruleMark(r)), oninput: e => { r.text = e.target.value; changed(ruleMark(r)); } }),
+      el('button', { className: 'x', textContent: '×', title: 'Hapus aturan', onclick: () => {
+        if (!confirm('Hapus aturan ini dari semua project?')) return;
+        state.rules = state.rules.filter(x => x !== r); renderRules(); changed(); } })));
+    const add = el('button', { textContent: '+ aturan', onclick: () => {
+      state.rules.push({ id: uid(), group: g, types: [...items[0].types], text: '' }); renderRules(); changed(); } });
+    const d = el('details', { open: open.has(g) }, summary, el('p', { className: 'hint', textContent: GROUPS[g] || '' }), ...rows, add);
+    d.dataset.g = g;
+    return d;
+  }));
+}
+
+const optionsFor = id => state.ais.map(a => el('option', { value: a.id, textContent: a.nama || 'AI baru', selected: a.id === id }));
+
+function renderRoles() {
+  const p = project();
+  const used = Object.keys(ROLES).map(k => roleOf(p, state, k).ai.id);
+  const same = used.every(id => id === used[0]);
+  seg('ais', state.ais.map(a => [a.id, a.nama || 'AI baru']), same ? used[0] : null, id => {
+    p.ai = id; for (const k in ROLES) delete p[k];
+    editing = id; tab = 0; renderAi(); changed(); });
+  $('mixHint').hidden = same;
+  $('roles').replaceChildren(...Object.entries(ROLES).map(([k, label]) => {
+    const r = roleOf(p, state, k);
+    return el('div', { className: 'role' },
+      el('span', { textContent: label }),
+      el('select', { id: 'role-' + k, ariaLabel: 'AI untuk ' + label, onchange: e => {
+        p[k] = { ai: e.target.value, model: '' }; editing = e.target.value; tab = 0; renderAi(); changed(); } }, ...optionsFor(r.ai.id)),
+      el('input', { id: 'model-' + k, type: 'text', ariaLabel: 'Model untuk ' + label, value: r.model, placeholder: 'nama model', oninput: e => {
+        p[k] = { ai: r.ai.id, model: e.target.value }; changed(); } }));
+  }));
+}
+
+function renderAi() {
+  renderRoles();
+  seg('edit', state.ais.map(a => [a.id, a.nama || 'AI baru']), ai().id, id => { editing = id; renderAi(); });
+  const fields = [['nama', 'Nama'], ['tool', 'Tool yang dipakai'], ['planner', 'Model bawaan planning dan checking'], ['coder', 'Model bawaan coding'], ['file', 'Nama file rules'], ['setup', 'Instruksi setup']];
+  const boxes = fields.map(([k, label]) => {
+    const a = ai(), id = 'ai-' + k;
+    const input = el(k === 'setup' ? 'textarea' : 'input', { id, value: a[k], oninput: e => {
+      a[k] = e.target.value;
+      if (k === 'nama') $('edit').querySelector('[aria-pressed=true]').textContent = a[k] || 'AI baru';
+      renderRoles(); changed(); } });
+    if (k !== 'setup') input.type = 'text'; else input.rows = 3;
+    const box = el('div', {}, el('label', { htmlFor: id, textContent: label }), input);
+    if (k === 'setup') box.style.gridColumn = '1/-1';
+    return box;
+  });
+  $('aiForm').replaceChildren(...boxes.slice(0, 4));
+  $('aiMore').replaceChildren(...boxes.slice(4));
+  $('delAi').disabled = state.ais.length < 2;
+}
+
+function render() {
+  const p = project();
+  projectList();
+  $('name').value = p.name; $('idea').value = p.idea; $('extra').value = p.extra; $('engine').value = p.engine;
+  $('engineBox').hidden = p.type !== 'game';
+  seg('types', Object.entries(TYPES), p.type, t => { p.type = t; save(); render(); });
+  renderAi(); renderRules(); preview();
+}
+
+function download(name, data, mime) {
+  const url = URL.createObjectURL(new Blob([data], { type: mime }));
+  el('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const caretLine = box => box.value.slice(box.value.lastIndexOf('\n', box.selectionStart - 1) + 1).split('\n')[0].trim();
+const ruleMark = r => ({ text: r.text.trim() && '- ' + r.text.trim() });
+const ideaMark = box => ({ text: caretLine(box), after: '## Ide' });
+const extraMark = box => ({ text: caretLine(box) && '- ' + caretLine(box), after: '## Khusus project ini' });
+const currentFile = () => Object.entries(buildFiles(project(), state))[tab];
+
+const marks = { idea: ideaMark, extra: extraMark };
+for (const k of ['name', 'idea', 'extra', 'engine']) $(k).oninput = e => { project()[k] = e.target.value; if (k === 'name') projectList(); changed(marks[k]?.(e.target)); };
+for (const k in marks) $(k).onfocus = $(k).onclick = e => preview(marks[k](e.target));
+function format(kind) {
+  const box = $('idea'), r = formatText(box.value, box.selectionStart, box.selectionEnd, kind);
+  box.focus();
+  box.setSelectionRange(r.from, r.to);
+  // execCommand menjaga Ctrl+Z tetap jalan; setRangeText sebagai cadangan
+  if (!document.execCommand('insertText', false, r.text)) { box.setRangeText(r.text, r.from, r.to, 'end'); box.oninput({ target: box }); }
+  box.setSelectionRange(r.from, r.from + r.text.length);
+}
+for (const b of $('format').children) b.onclick = () => format(b.dataset.f);
+$('idea').onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); format('bold'); } };
+$('proj').onchange = e => { current = e.target.value; editing = null; tab = 0; render(); };
+$('new').onclick = () => { const p = newProject(); state.projects.push(p); current = p.id; tab = 0; save(); render(); $('name').focus(); };
+$('del').onclick = () => {
+  if (!confirm('Hapus project ini?')) return;
+  state.projects = state.projects.filter(p => p.id !== current);
+  if (!state.projects.length) state.projects.push(newProject());
+  current = state.projects[0].id; save(); render();
+};
+$('addAi').onclick = () => {
+  const a = { id: uid(), nama: 'AI baru', file: 'AGENTS.md', tool: '', planner: '', coder: '', setup: 'Saat /start, baca PROMPTS.md dan siapkan perintahnya kalau tool mendukung.' };
+  state.ais.push(a); editing = a.id; save(); render();
+};
+$('delAi').onclick = () => {
+  if (!confirm(`Hapus AI "${ai().nama}"?`)) return;
+  const id = ai().id;
+  state.ais = state.ais.filter(a => a.id !== id);
+  for (const p of state.projects) {
+    if (p.ai === id) p.ai = state.ais[0].id;
+    for (const k in ROLES) if (p[k] && p[k].ai === id) delete p[k];
+  }
+  editing = null; save(); render();
+};
+$('zip').onclick = () => download(slug(project().name) + '-' + [...new Set(Object.keys(ROLES).map(k => slug(roleOf(project(), state, k).ai.nama)))].join('-') + '.zip', makeZip(buildFiles(project(), state)), 'application/zip');
+$('one').onclick = () => download(...currentFile(), 'text/markdown');
+$('copy').onclick = () => navigator.clipboard.writeText(currentFile()[1]).then(() => say('Tersalin.'), () => say('Gagal menyalin. Blok teksnya lalu tekan Ctrl+C.'));
+$('backup').onclick = () => download('rules-builder-backup.json', JSON.stringify(state, null, 2), 'application/json');
+$('restore').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const next = parseBackup(await f.text());
+    if (!confirm('Ganti semua data sekarang dengan isi backup?')) return;
+    state = next; blocked = false;
+    if (!state.projects.length) state.projects.push(newProject());
+    current = state.projects[0].id; tab = 0; save(); render(); say('Backup dipulihkan.');
+  } catch { say('File itu bukan backup Rules Builder. Data kamu tidak diubah.'); }
+};
+
+load();
+render();
+</script>
+</body>
+</html>
